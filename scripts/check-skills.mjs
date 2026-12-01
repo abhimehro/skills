@@ -231,11 +231,18 @@ function checkPromotedBucket(root, bucket, pluginSkills, topReadme, promotedPath
   }
 }
 
-function checkNonPromotedBucket(root, bucket, pluginSkills, fail) {
+function checkNonPromotedBucket(root, bucket, pluginSkills, topReadme, fail) {
   for (const { name, skillRel } of skillDirs(root, bucket)) {
     const skillPath = `skills/${bucket}/${name}`;
     if (pluginSkills.has(skillPath)) {
       fail(`${skillPath}: non-promoted skill must not appear in .claude-plugin/plugin.json`);
+    }
+    if (topReadme.includes(`./${skillPath}/SKILL.md`)) {
+      fail(`${skillPath}: non-promoted skill must not appear in README.md`);
+    }
+    const docsRel = join("docs", bucket, `${name}.md`);
+    if (pathExists(root, docsRel)) {
+      fail(`${docsRel}: non-promoted skill must not have a docs page`);
     }
     const parsed = checkFrontmatterBasics(root, join(skillRel, "SKILL.md"), fail);
     if (!pathExists(root, join(skillRel, "agents", "openai.yaml"))) {
@@ -277,7 +284,7 @@ export function checkSkills(root) {
     checkPromotedBucket(root, bucket, pluginSkills, topReadme, promotedPaths, fail);
   }
   for (const bucket of NON_PROMOTED_BUCKETS) {
-    checkNonPromotedBucket(root, bucket, pluginSkills, fail);
+    checkNonPromotedBucket(root, bucket, pluginSkills, topReadme, fail);
   }
   checkPluginMembership(pluginSkills, promotedPaths, fail);
   checkEmDashes(root, fail);
@@ -294,9 +301,11 @@ function writeFailureDiagnostics(failures) {
   for (const failure of failures) {
     let ascii = "";
     const text = String(failure);
-    for (let i = 0; i < text.length; i += 1) {
-      const code = text.charCodeAt(i);
-      ascii += code >= 32 && code <= 126 ? String.fromCharCode(code) : "?";
+    let i = 0;
+    while (i < text.length) {
+      const code = text.codePointAt(i);
+      ascii += code >= 32 && code <= 126 ? String.fromCodePoint(code) : "?";
+      i += code > 0xffff ? 2 : 1;
     }
     lines.push(`- ${ascii}`);
   }

@@ -136,6 +136,46 @@ disable-model-invocation: true
   assert.ok(failures.some((f) => f.includes("em dash")));
 });
 
+function writeNonPromotedSkill(root) {
+  writeText(
+    root,
+    "skills/in-progress/draft-skill/SKILL.md",
+    `---
+name: draft-skill
+description: Non-promoted fixture skill.
+disable-model-invocation: true
+---
+
+# Draft
+`,
+  );
+  writeText(
+    root,
+    "skills/in-progress/draft-skill/agents/openai.yaml",
+    OPENAI_YAML.replace("Good Skill", "Draft Skill"),
+  );
+}
+
+test("non-promoted docs page fails closed", () => {
+  const failures = withFixture((root) => {
+    writeNonPromotedSkill(root);
+    writeText(root, "docs/in-progress/draft-skill.md", "## stub\n");
+  });
+  assert.ok(failures.some((f) => f.includes("must not have a docs page")));
+});
+
+test("non-promoted README link fails closed", () => {
+  const failures = withFixture((root) => {
+    writeNonPromotedSkill(root);
+    writeText(
+      root,
+      "README.md",
+      "- **[good-skill](./skills/engineering/good-skill/SKILL.md)**: ok\n- **[draft](./skills/in-progress/draft-skill/SKILL.md)**: bad\n",
+    );
+  });
+  assert.ok(failures.some((f) => f.includes("must not appear in README.md")));
+});
+
 if (!process.exitCode) {
   console.log("All check-skills fixture tests passed.");
 }
