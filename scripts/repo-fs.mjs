@@ -1,29 +1,71 @@
 // SECURITY: Path-bounded filesystem helpers for local validators.
-// Callers pass a trusted repository root; every IO target is resolved and
-// rejected if it escapes that root (path-traversal fail-closed).
+// Callers pass a trusted repository root; every IO target is realpath-checked
+// and rejected if it escapes that root (symlink-aware, fail-closed).
 import {
   existsSync,
+  lstatSync,
   mkdirSync,
   readdirSync,
   readFileSync,
+  realpathSync,
   statSync,
   writeFileSync,
 } from "node:fs";
-import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+
+function realpathRoot(root) {
+  const rootAbs = resolve(root);
+  try {
+    return realpathSync(rootAbs);
+  } catch (error) {
+    throw new Error(`repository root not readable: ${rootAbs} (${error.message})`);
+  }
+}
 
 /**
- * Resolve target under root, or throw if it would escape.
+ * Realpath an existing path, or realpath the nearest existing ancestor and
+ * re-join the missing trailing segments (for create paths).
+ * @param {string} abs
+ */
+function realpathExistingOrJoin(abs) {
+  const missing = [];
+  let cursor = abs;
+  for (;;) {
+    try {
+      let out = realpathSync(cursor);
+      for (let i = missing.length - 1; i >= 0; i -= 1) {
+        out = join(out, missing[i]);
+      }
+      return out;
+    } catch (error) {
+      if (error.code !== "ENOENT") throw error;
+      const parent = dirname(cursor);
+      if (parent === cursor) throw error;
+      missing.push(basename(cursor));
+      cursor = parent;
+    }
+  }
+}
+
+function assertRealUnderRoot(rootReal, candidateReal, label) {
+  const boundary = rootReal.endsWith(sep) ? rootReal : `${rootReal}${sep}`;
+  if (candidateReal !== rootReal && !candidateReal.startsWith(boundary)) {
+    throw new Error(`path escapes repository root: ${label}`);
+  }
+}
+
+/**
+ * Resolve target under root using realpath (symlink-aware), or throw if it
+ * would escape. Returns a path safe for subsequent IO under root.
  * @param {string} root
  * @param {string} target Absolute path or path relative to root
  */
 export function resolveUnder(root, target) {
-  const rootAbs = resolve(root);
-  const targetAbs = resolve(isAbsolute(target) ? target : join(rootAbs, target));
-  const boundary = rootAbs.endsWith(sep) ? rootAbs : `${rootAbs}${sep}`;
-  if (targetAbs !== rootAbs && !targetAbs.startsWith(boundary)) {
-    throw new Error(`path escapes repository root: ${target}`);
-  }
-  return targetAbs;
+  const rootReal = realpathRoot(root);
+  const targetAbs = resolve(isAbsolute(target) ? target : join(rootReal, target));
+  const boundReal = realpathExistingOrJoin(targetAbs);
+  assertRealUnderRoot(rootReal, boundReal, target);
+  return boundReal;
 }
 
 function ioPath(root, target) {
@@ -32,7 +74,12 @@ function ioPath(root, target) {
 
 /* eslint-disable security/detect-non-literal-fs-filename -- targets are resolveUnder-bounded */
 export function pathExists(root, target) {
-  return existsSync(ioPath(root, target));
+  try {
+    return existsSync(ioPath(root, target));
+  } catch {
+    // Escape / unreadable targets are treated as absent for boolean probes.
+    return false;
+  }
 }
 
 export function readText(root, target) {
@@ -40,7 +87,12 @@ export function readText(root, target) {
 }
 
 export function readJson(root, target) {
-  return JSON.parse(readText(root, target));
+  const text = readText(root, target);
+  try {
+    return JSON.parse(text);
+  } catch (error) {
+    throw new Error(`invalid JSON at ${target}: ${error.message}`);
+  }
 }
 
 export function writeText(root, rel, contents) {
@@ -57,15 +109,28 @@ export function statPath(root, target) {
   return statSync(ioPath(root, target));
 }
 
+/**
+ * Walk regular files under startRel. Symlinks are skipped (not followed), so
+ * a link that points outside the repo cannot pull external content into scans.
+ */
 export function* walkFiles(root, startRel) {
+  const rootReal = realpathRoot(root);
   const start = ioPath(root, startRel);
   for (const entry of readdirSync(start, { withFileTypes: true })) {
     const abs = join(start, entry.name);
+    // Fail closed on symlinks: never follow; never yield link paths for IO.
+    if (entry.isSymbolicLink()) continue;
+    // Belt-and-suspenders for platforms where Dirent flags are incomplete.
+    try {
+      if (lstatSync(abs).isSymbolicLink()) continue;
+    } catch {
+      continue;
+    }
     resolveUnder(root, abs);
     if (entry.isDirectory()) {
       if (entry.name === "node_modules" || entry.name === ".git") continue;
-      yield* walkFiles(root, relative(root, abs));
-    } else {
+      yield* walkFiles(root, relative(rootReal, abs));
+    } else if (entry.isFile()) {
       yield abs;
     }
   }

@@ -14,7 +14,7 @@
     "check-plugin-version": "node scripts/sync-plugin-version.mjs --check",
     "check-frontmatter": "node scripts/check-frontmatter.mjs",
     "check-skills": "node scripts/check-skills.mjs",
-    "test": "node scripts/check-skills.test.mjs"
+    "test": "node scripts/check-skills.test.mjs && node scripts/repo-fs.test.mjs"
   },
   "devDependencies": {
     "@changesets/changelog-github": "^0.7.0",
