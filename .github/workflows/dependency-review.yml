@@ -18,4 +18,4 @@ jobs:
       - name: Dependency Review
         uses: actions/dependency-review-action@v4
         with:
-          fail-on-severity: true
+          fail-on-severity: high

@@ -3,10 +3,17 @@
 // A skill that would ship broken (bad frontmatter, missing plugin entry,
 // docs gap, or user/model-invocation mismatch) exits 1 here before Release.
 
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseDocument } from "yaml";
+import {
+  listDirents,
+  pathExists,
+  readJson,
+  readText,
+  statPath,
+  walkFiles,
+} from "./repo-fs.mjs";
 
 const PROMOTED_BUCKETS = ["engineering", "productivity"];
 const NON_PROMOTED_BUCKETS = ["misc", "in-progress", "deprecated"];
@@ -31,33 +38,21 @@ const EM_DASH_ROOTS = [
   ".changeset",
 ];
 
-function* walkFiles(dir) {
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    const path = join(dir, entry.name);
-    if (entry.isDirectory()) {
-      if (entry.name === "node_modules" || entry.name === ".git") continue;
-      yield* walkFiles(path);
-    } else {
-      yield path;
-    }
-  }
-}
-
 function* skillDirs(root, bucket) {
-  const bucketDir = join(root, "skills", bucket);
-  if (!existsSync(bucketDir)) return;
-  for (const entry of readdirSync(bucketDir, { withFileTypes: true })) {
+  const bucketRel = join("skills", bucket);
+  if (!pathExists(root, bucketRel)) return;
+  for (const entry of listDirents(root, bucketRel)) {
     if (!entry.isDirectory()) continue;
-    const skillDir = join(bucketDir, entry.name);
-    if (existsSync(join(skillDir, "SKILL.md"))) {
-      yield { name: entry.name, skillDir };
+    const skillRel = join(bucketRel, entry.name);
+    if (pathExists(root, join(skillRel, "SKILL.md"))) {
+      yield { name: entry.name, skillRel };
     }
   }
 }
 
-function readFrontmatter(root, file, fail) {
-  const where = relative(root, file);
-  const raw = readFileSync(file, "utf8");
+function readFrontmatter(root, fileRel, fail) {
+  const where = fileRel;
+  const raw = readText(root, fileRel);
   const match = raw.match(/^---\r?\n([\s\S]*?)\r?\n---/);
   if (!match) {
     fail(`${where}: no frontmatter block`);
@@ -71,20 +66,26 @@ function readFrontmatter(root, file, fail) {
   return { where, data: doc.toJS() ?? {} };
 }
 
-function checkFrontmatterBasics(root, file, fail) {
-  const parsed = readFrontmatter(root, file, fail);
+function requireTrimmedString(value) {
+  return typeof value === "string" && value.trim() !== "";
+}
+
+function checkFrontmatterBasics(root, fileRel, fail) {
+  const parsed = readFrontmatter(root, fileRel, fail);
   if (!parsed) return null;
-  for (const key of ["name", "description"]) {
-    if (typeof parsed.data[key] !== "string" || parsed.data[key].trim() === "") {
-      fail(`${parsed.where}: missing \`${key}\``);
-    }
+  // Explicit property reads avoid object-injection sinks on dynamic keys.
+  const name = parsed.data.name;
+  const description = parsed.data.description;
+  if (!requireTrimmedString(name)) fail(`${parsed.where}: missing \`name\``);
+  if (!requireTrimmedString(description)) {
+    fail(`${parsed.where}: missing \`description\``);
   }
   return parsed;
 }
 
 function loadPluginSkills(root, fail) {
-  const plugin = JSON.parse(readFileSync(join(root, ".claude-plugin", "plugin.json"), "utf8"));
-  const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
+  const plugin = readJson(root, join(".claude-plugin", "plugin.json"));
+  const pkg = readJson(root, "package.json");
   if (plugin.version !== pkg.version) {
     fail(
       `.claude-plugin/plugin.json version is ${plugin.version}, package.json is ${pkg.version}`,
@@ -100,8 +101,9 @@ function loadPluginSkills(root, fail) {
       fail(`.claude-plugin/plugin.json: non-string skills entry ${JSON.stringify(entry)}`);
       continue;
     }
-    const normalized = entry.replace(/^\.\//, "").replace(/\\/g, "/");
-    if (!existsSync(join(root, normalized, "SKILL.md"))) {
+    const withoutDotSlash = entry.startsWith("./") ? entry.slice(2) : entry;
+    const normalized = withoutDotSlash.replaceAll("\\", "/");
+    if (!pathExists(root, join(normalized, "SKILL.md"))) {
       fail(`.claude-plugin/plugin.json: missing skill path ${entry}`);
     }
     skills.add(normalized);
@@ -109,30 +111,45 @@ function loadPluginSkills(root, fail) {
   return skills;
 }
 
-function checkInvocationContract(root, skillDir, frontmatter, fail) {
-  const where = relative(root, join(skillDir, "SKILL.md"));
-  const yamlPath = join(skillDir, "agents", "openai.yaml");
-  if (!existsSync(yamlPath)) {
+function checkMarketplace(root, fail) {
+  const marketRel = join(".claude-plugin", "marketplace.json");
+  if (!pathExists(root, marketRel)) {
+    fail(".claude-plugin/marketplace.json: missing");
+    return;
+  }
+  try {
+    const market = readJson(root, marketRel);
+    if (!Array.isArray(market.plugins) || market.plugins.length === 0) {
+      fail(".claude-plugin/marketplace.json: missing plugins list");
+    }
+  } catch (error) {
+    fail(`.claude-plugin/marketplace.json: ${error.message}`);
+  }
+}
+
+function checkInvocationContract(root, skillRel, frontmatter, fail) {
+  const where = join(skillRel, "SKILL.md");
+  const yamlRel = join(skillRel, "agents", "openai.yaml");
+  if (!pathExists(root, yamlRel)) {
     fail(`${where}: missing agents/openai.yaml`);
     return;
   }
-  const yamlDoc = parseDocument(readFileSync(yamlPath, "utf8"), {
+  const yamlDoc = parseDocument(readText(root, yamlRel), {
     strict: true,
     uniqueKeys: true,
   });
   if (yamlDoc.errors.length > 0) {
-    fail(`${relative(root, yamlPath)}: ${yamlDoc.errors[0].message.split("\n")[0]}`);
+    fail(`${yamlRel}: ${yamlDoc.errors[0].message.split("\n")[0]}`);
     return;
   }
   const yaml = yamlDoc.toJS() ?? {};
-  if (typeof yaml?.interface?.display_name !== "string" || yaml.interface.display_name.trim() === "") {
-    fail(`${relative(root, yamlPath)}: missing interface.display_name`);
+  const displayName = yaml?.interface?.display_name;
+  const shortDescription = yaml?.interface?.short_description;
+  if (!requireTrimmedString(displayName)) {
+    fail(`${yamlRel}: missing interface.display_name`);
   }
-  if (
-    typeof yaml?.interface?.short_description !== "string" ||
-    yaml.interface.short_description.trim() === ""
-  ) {
-    fail(`${relative(root, yamlPath)}: missing interface.short_description`);
+  if (!requireTrimmedString(shortDescription)) {
+    fail(`${yamlRel}: missing interface.short_description`);
   }
 
   const userInvokedFrontmatter = frontmatter.data["disable-model-invocation"] === true;
@@ -146,38 +163,102 @@ function checkInvocationContract(root, skillDir, frontmatter, fail) {
 }
 
 function checkPromotedDocs(root, bucket, name, fail) {
-  const docsPath = join(root, "docs", bucket, `${name}.md`);
-  const where = relative(root, docsPath);
-  if (!existsSync(docsPath)) {
-    fail(`${where}: missing docs page for promoted skill`);
+  const docsRel = join("docs", bucket, `${name}.md`);
+  if (!pathExists(root, docsRel)) {
+    fail(`${docsRel}: missing docs page for promoted skill`);
     return;
   }
-  const body = readFileSync(docsPath, "utf8");
+  const body = readText(root, docsRel);
   for (const heading of REQUIRED_DOC_HEADINGS) {
     if (!body.includes(heading)) {
-      fail(`${where}: missing required heading \`${heading}\``);
+      fail(`${docsRel}: missing required heading \`${heading}\``);
     }
   }
 }
 
+function collectEmDashTargets(root, rootName) {
+  if (!pathExists(root, rootName)) return [];
+  const st = statPath(root, rootName);
+  if (st.isFile()) return [rootName];
+  if (!st.isDirectory()) return [];
+  const files = [];
+  for (const file of walkFiles(root, rootName)) {
+    if (/\.(md|yml|yaml|mjs|js|sh)$/.test(file)) {
+      files.push(relative(root, file));
+    }
+  }
+  return files;
+}
+
 function checkEmDashes(root, fail) {
   for (const rootName of EM_DASH_ROOTS) {
-    const start = join(root, rootName);
-    if (!existsSync(start)) continue;
-    const st = statSync(start);
-    const files = [];
-    if (st.isFile()) files.push(start);
-    else if (st.isDirectory()) {
-      for (const file of walkFiles(start)) {
-        if (/\.(md|yml|yaml|mjs|js|sh)$/.test(file)) files.push(file);
-      }
-    }
-    for (const file of files) {
-      if (readFileSync(file, "utf8").includes(EM_DASH)) {
+    for (const fileRel of collectEmDashTargets(root, rootName)) {
+      if (readText(root, fileRel).includes(EM_DASH)) {
         fail(
-          `${relative(root, file)}: contains an em dash; rewrite with comma, colon, period, parentheses, or a conjunction`,
+          `${fileRel}: contains an em dash; rewrite with comma, colon, period, parentheses, or a conjunction`,
         );
       }
+    }
+  }
+}
+
+function checkPromotedBucket(root, bucket, pluginSkills, topReadme, promotedPaths, fail) {
+  const skillsInBucket = [...skillDirs(root, bucket)];
+  const bucketReadmeRel = join("skills", bucket, "README.md");
+  const bucketReadme = pathExists(root, bucketReadmeRel)
+    ? readText(root, bucketReadmeRel)
+    : "";
+  if (skillsInBucket.length > 0 && !bucketReadme) {
+    fail(`skills/${bucket}/README.md: missing`);
+  }
+
+  for (const { name, skillRel } of skillsInBucket) {
+    const skillPath = `skills/${bucket}/${name}`;
+    promotedPaths.add(skillPath);
+    const parsed = checkFrontmatterBasics(root, join(skillRel, "SKILL.md"), fail);
+    if (!parsed) continue;
+    if (parsed.data.name !== name) {
+      fail(
+        `${parsed.where}: frontmatter name \`${parsed.data.name}\` must match directory \`${name}\``,
+      );
+    }
+    if (!pluginSkills.has(skillPath)) {
+      fail(`${skillPath}: promoted skill missing from .claude-plugin/plugin.json`);
+    }
+    if (!topReadme.includes(`./${skillPath}/SKILL.md`)) {
+      fail(`${skillPath}: missing top-level README.md link to ./${skillPath}/SKILL.md`);
+    }
+    if (!bucketReadme.includes(`./${name}/SKILL.md`)) {
+      fail(`${skillPath}: missing skills/${bucket}/README.md link`);
+    }
+    checkInvocationContract(root, skillRel, parsed, fail);
+    checkPromotedDocs(root, bucket, name, fail);
+  }
+}
+
+function checkNonPromotedBucket(root, bucket, pluginSkills, fail) {
+  for (const { name, skillRel } of skillDirs(root, bucket)) {
+    const skillPath = `skills/${bucket}/${name}`;
+    if (pluginSkills.has(skillPath)) {
+      fail(`${skillPath}: non-promoted skill must not appear in .claude-plugin/plugin.json`);
+    }
+    const parsed = checkFrontmatterBasics(root, join(skillRel, "SKILL.md"), fail);
+    if (!pathExists(root, join(skillRel, "agents", "openai.yaml"))) {
+      fail(`${skillPath}/SKILL.md: missing agents/openai.yaml`);
+    } else if (parsed) {
+      checkInvocationContract(root, skillRel, parsed, fail);
+    }
+  }
+}
+
+function checkPluginMembership(pluginSkills, promotedPaths, fail) {
+  for (const entry of pluginSkills) {
+    const parts = entry.split("/");
+    if (parts[0] !== "skills" || !PROMOTED_BUCKETS.includes(parts[1])) {
+      fail(`.claude-plugin/plugin.json: ${entry} is outside promoted buckets`);
+    }
+    if (!promotedPaths.has(entry)) {
+      fail(`.claude-plugin/plugin.json: ${entry} does not match a promoted SKILL.md`);
     }
   }
 }
@@ -191,86 +272,19 @@ export function checkSkills(root) {
   const fail = (message) => failures.push(message);
 
   const pluginSkills = loadPluginSkills(root, fail);
+  checkMarketplace(root, fail);
 
-  const marketPath = join(root, ".claude-plugin", "marketplace.json");
-  if (!existsSync(marketPath)) {
-    fail(".claude-plugin/marketplace.json: missing");
-  } else {
-    try {
-      const market = JSON.parse(readFileSync(marketPath, "utf8"));
-      if (!Array.isArray(market.plugins) || market.plugins.length === 0) {
-        fail(".claude-plugin/marketplace.json: missing plugins list");
-      }
-    } catch (error) {
-      fail(`.claude-plugin/marketplace.json: ${error.message}`);
-    }
-  }
-
-  const topReadme = existsSync(join(root, "README.md"))
-    ? readFileSync(join(root, "README.md"), "utf8")
-    : "";
+  const topReadme = pathExists(root, "README.md") ? readText(root, "README.md") : "";
   if (!topReadme) fail("README.md: missing");
 
   const promotedPaths = new Set();
   for (const bucket of PROMOTED_BUCKETS) {
-    const skillsInBucket = [...skillDirs(root, bucket)];
-    const bucketReadmePath = join(root, "skills", bucket, "README.md");
-    const bucketReadme = existsSync(bucketReadmePath)
-      ? readFileSync(bucketReadmePath, "utf8")
-      : "";
-    if (skillsInBucket.length > 0 && !bucketReadme) {
-      fail(`skills/${bucket}/README.md: missing`);
-    }
-
-    for (const { name, skillDir } of skillsInBucket) {
-      const skillPath = `skills/${bucket}/${name}`;
-      promotedPaths.add(skillPath);
-      const parsed = checkFrontmatterBasics(root, join(skillDir, "SKILL.md"), fail);
-      if (!parsed) continue;
-      if (parsed.data.name !== name) {
-        fail(
-          `${parsed.where}: frontmatter name \`${parsed.data.name}\` must match directory \`${name}\``,
-        );
-      }
-      if (!pluginSkills.has(skillPath)) {
-        fail(`${skillPath}: promoted skill missing from .claude-plugin/plugin.json`);
-      }
-      if (!topReadme.includes(`./${skillPath}/SKILL.md`)) {
-        fail(`${skillPath}: missing top-level README.md link to ./${skillPath}/SKILL.md`);
-      }
-      if (!bucketReadme.includes(`./${name}/SKILL.md`)) {
-        fail(`${skillPath}: missing skills/${bucket}/README.md link`);
-      }
-      checkInvocationContract(root, skillDir, parsed, fail);
-      checkPromotedDocs(root, bucket, name, fail);
-    }
+    checkPromotedBucket(root, bucket, pluginSkills, topReadme, promotedPaths, fail);
   }
-
   for (const bucket of NON_PROMOTED_BUCKETS) {
-    for (const { name, skillDir } of skillDirs(root, bucket)) {
-      const skillPath = `skills/${bucket}/${name}`;
-      if (pluginSkills.has(skillPath)) {
-        fail(`${skillPath}: non-promoted skill must not appear in .claude-plugin/plugin.json`);
-      }
-      const parsed = checkFrontmatterBasics(root, join(skillDir, "SKILL.md"), fail);
-      if (!existsSync(join(skillDir, "agents", "openai.yaml"))) {
-        fail(`${skillPath}/SKILL.md: missing agents/openai.yaml`);
-      } else if (parsed) {
-        checkInvocationContract(root, skillDir, parsed, fail);
-      }
-    }
+    checkNonPromotedBucket(root, bucket, pluginSkills, fail);
   }
-
-  for (const entry of pluginSkills) {
-    const parts = entry.split("/");
-    if (parts[0] !== "skills" || !PROMOTED_BUCKETS.includes(parts[1])) {
-      fail(`.claude-plugin/plugin.json: ${entry} is outside promoted buckets`);
-    }
-    if (!promotedPaths.has(entry)) {
-      fail(`.claude-plugin/plugin.json: ${entry} does not match a promoted SKILL.md`);
-    }
-  }
-
+  checkPluginMembership(pluginSkills, promotedPaths, fail);
   checkEmDashes(root, fail);
   return failures;
 }

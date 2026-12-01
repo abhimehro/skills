@@ -22,7 +22,8 @@ jobs:
           node-version: 22
 
       - name: Install dependencies
-        run: npm ci
+        # SECURITY: --ignore-scripts blocks postinstall supply-chain execution (S6505).
+        run: npm ci --ignore-scripts
 
       - name: Check skills
         run: npm run check-skills
