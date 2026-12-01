@@ -8,56 +8,27 @@ import { join } from "node:path";
 import { checkSkills } from "./check-skills.mjs";
 import { writeText } from "./repo-fs.mjs";
 
-function write(root, rel, contents) {
-  writeText(root, rel, contents);
-}
-
-function scaffoldValidRoot() {
-  const root = mkdtempSync(join(tmpdir(), "skills-check-"));
-  write(root, "package.json", JSON.stringify({ name: "fixture", version: "1.0.0" }, null, 2) + "\n");
-  write(
-    root,
-    ".claude-plugin/plugin.json",
-    JSON.stringify(
-      { name: "fixture", version: "1.0.0", skills: ["./skills/engineering/good-skill"] },
-      null,
-      2,
-    ) + "\n",
-  );
-  write(
-    root,
-    ".claude-plugin/marketplace.json",
-    JSON.stringify({ name: "fixture", plugins: [{ name: "fixture", source: "./" }] }, null, 2) +
-      "\n",
-  );
-  write(root, "README.md", "- **[good-skill](./skills/engineering/good-skill/SKILL.md)**: ok\n");
-  write(root, "skills/engineering/README.md", "- **[good-skill](./good-skill/SKILL.md)**: ok\n");
-  write(
-    root,
-    "skills/engineering/good-skill/SKILL.md",
-    `---
+const PLUGIN = {
+  name: "fixture",
+  version: "1.0.0",
+  skills: ["./skills/engineering/good-skill"],
+};
+const MARKET = { name: "fixture", plugins: [{ name: "fixture", source: "./" }] };
+const SKILL_MD = `---
 name: good-skill
 description: A fixture skill for validation tests.
 disable-model-invocation: true
 ---
 
 # Good skill
-`,
-  );
-  write(
-    root,
-    "skills/engineering/good-skill/agents/openai.yaml",
-    `interface:
+`;
+const OPENAI_YAML = `interface:
   display_name: "Good Skill"
   short_description: "Fixture"
 policy:
   allow_implicit_invocation: false
-`,
-  );
-  write(
-    root,
-    "docs/engineering/good-skill.md",
-    `## What it does
+`;
+const DOCS_MD = `## What it does
 
 Fixture.
 
@@ -68,15 +39,29 @@ Tests.
 ## Where it fits
 
 Router.
-`,
-  );
+`;
+
+function json(value) {
+  return JSON.stringify(value, null, 2) + "\n";
+}
+
+function scaffoldValidRoot() {
+  const root = mkdtempSync(join(tmpdir(), "skills-check-"));
+  writeText(root, "package.json", json({ name: "fixture", version: "1.0.0" }));
+  writeText(root, ".claude-plugin/plugin.json", json(PLUGIN));
+  writeText(root, ".claude-plugin/marketplace.json", json(MARKET));
+  writeText(root, "README.md", "- **[good-skill](./skills/engineering/good-skill/SKILL.md)**: ok\n");
+  writeText(root, "skills/engineering/README.md", "- **[good-skill](./good-skill/SKILL.md)**: ok\n");
+  writeText(root, "skills/engineering/good-skill/SKILL.md", SKILL_MD);
+  writeText(root, "skills/engineering/good-skill/agents/openai.yaml", OPENAI_YAML);
+  writeText(root, "docs/engineering/good-skill.md", DOCS_MD);
   return root;
 }
 
 function withFixture(mutate) {
   const root = scaffoldValidRoot();
   try {
-    mutate(root);
+    if (mutate) mutate(root);
     return checkSkills(root);
   } finally {
     rmSync(root, { recursive: true, force: true });
@@ -95,12 +80,12 @@ function test(name, fn) {
 }
 
 test("valid fixture passes", () => {
-  assert.deepEqual(withFixture(() => {}), []);
+  assert.deepEqual(withFixture(), []);
 });
 
 test("invocation mismatch fails closed", () => {
   const failures = withFixture((root) => {
-    write(
+    writeText(
       root,
       "skills/engineering/good-skill/agents/openai.yaml",
       `interface:
@@ -114,7 +99,7 @@ test("invocation mismatch fails closed", () => {
 
 test("missing docs heading fails closed", () => {
   const failures = withFixture((root) => {
-    write(
+    writeText(
       root,
       "docs/engineering/good-skill.md",
       `## What it does
@@ -128,18 +113,14 @@ Fixture.
 
 test("promoted skill absent from plugin fails closed", () => {
   const failures = withFixture((root) => {
-    write(
-      root,
-      ".claude-plugin/plugin.json",
-      JSON.stringify({ name: "fixture", version: "1.0.0", skills: [] }, null, 2) + "\n",
-    );
+    writeText(root, ".claude-plugin/plugin.json", json({ name: "fixture", version: "1.0.0", skills: [] }));
   });
   assert.ok(failures.some((f) => f.includes("missing from .claude-plugin/plugin.json")));
 });
 
 test("em dash in SKILL.md fails closed", () => {
   const failures = withFixture((root) => {
-    write(
+    writeText(
       root,
       "skills/engineering/good-skill/SKILL.md",
       `---
