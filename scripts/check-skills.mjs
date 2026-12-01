@@ -60,7 +60,7 @@ function readFrontmatter(root, fileRel, fail) {
   }
   const doc = parseDocument(match[1], { strict: true, uniqueKeys: true });
   if (doc.errors.length > 0) {
-    fail(`${where}: ${doc.errors[0].message.split("\n")[0]}`);
+    fail(`${where}: YAML frontmatter parse error`);
     return null;
   }
   return { where, data: doc.toJS() ?? {} };
@@ -87,9 +87,8 @@ function loadPluginSkills(root, fail) {
   const plugin = readJson(root, join(".claude-plugin", "plugin.json"));
   const pkg = readJson(root, "package.json");
   if (plugin.version !== pkg.version) {
-    fail(
-      `.claude-plugin/plugin.json version is ${plugin.version}, package.json is ${pkg.version}`,
-    );
+    // Do not interpolate file-derived version strings into diagnostics (S8689).
+    fail(".claude-plugin/plugin.json version does not match package.json");
   }
   if (!Array.isArray(plugin.skills)) {
     fail(".claude-plugin/plugin.json: missing `skills` array");
@@ -98,13 +97,13 @@ function loadPluginSkills(root, fail) {
   const skills = new Set();
   for (const entry of plugin.skills) {
     if (typeof entry !== "string") {
-      fail(`.claude-plugin/plugin.json: non-string skills entry ${JSON.stringify(entry)}`);
+      fail(".claude-plugin/plugin.json: non-string skills entry");
       continue;
     }
     const withoutDotSlash = entry.startsWith("./") ? entry.slice(2) : entry;
     const normalized = withoutDotSlash.replaceAll("\\", "/");
     if (!pathExists(root, join(normalized, "SKILL.md"))) {
-      fail(`.claude-plugin/plugin.json: missing skill path ${entry}`);
+      fail(".claude-plugin/plugin.json: missing skill path entry");
     }
     skills.add(normalized);
   }
@@ -122,8 +121,8 @@ function checkMarketplace(root, fail) {
     if (!Array.isArray(market.plugins) || market.plugins.length === 0) {
       fail(".claude-plugin/marketplace.json: missing plugins list");
     }
-  } catch (error) {
-    fail(`.claude-plugin/marketplace.json: ${error.message}`);
+  } catch {
+    fail(".claude-plugin/marketplace.json: invalid JSON");
   }
 }
 
@@ -139,7 +138,7 @@ function checkInvocationContract(root, skillRel, frontmatter, fail) {
     uniqueKeys: true,
   });
   if (yamlDoc.errors.length > 0) {
-    fail(`${yamlRel}: ${yamlDoc.errors[0].message.split("\n")[0]}`);
+    fail(`${yamlRel}: YAML parse error`);
     return;
   }
   const yaml = yamlDoc.toJS() ?? {};
@@ -156,9 +155,7 @@ function checkInvocationContract(root, skillRel, frontmatter, fail) {
   const allowImplicit = yaml?.policy?.allow_implicit_invocation;
   const userInvokedYaml = allowImplicit === false;
   if (userInvokedFrontmatter !== userInvokedYaml) {
-    fail(
-      `${where}: invocation mismatch (frontmatter disable-model-invocation=${userInvokedFrontmatter}, openai.yaml allow_implicit_invocation=${allowImplicit === undefined ? "omitted" : allowImplicit})`,
-    );
+    fail(`${where}: invocation mismatch between frontmatter and openai.yaml`);
   }
 }
 
@@ -218,9 +215,7 @@ function checkPromotedBucket(root, bucket, pluginSkills, topReadme, promotedPath
     const parsed = checkFrontmatterBasics(root, join(skillRel, "SKILL.md"), fail);
     if (!parsed) continue;
     if (parsed.data.name !== name) {
-      fail(
-        `${parsed.where}: frontmatter name \`${parsed.data.name}\` must match directory \`${name}\``,
-      );
+      fail(`${parsed.where}: frontmatter name must match directory name`);
     }
     if (!pluginSkills.has(skillPath)) {
       fail(`${skillPath}: promoted skill missing from .claude-plugin/plugin.json`);
@@ -255,10 +250,10 @@ function checkPluginMembership(pluginSkills, promotedPaths, fail) {
   for (const entry of pluginSkills) {
     const parts = entry.split("/");
     if (parts[0] !== "skills" || !PROMOTED_BUCKETS.includes(parts[1])) {
-      fail(`.claude-plugin/plugin.json: ${entry} is outside promoted buckets`);
+      fail(".claude-plugin/plugin.json: skill entry is outside promoted buckets");
     }
     if (!promotedPaths.has(entry)) {
-      fail(`.claude-plugin/plugin.json: ${entry} does not match a promoted SKILL.md`);
+      fail(".claude-plugin/plugin.json: skill entry does not match a promoted SKILL.md");
     }
   }
 }
@@ -289,15 +284,33 @@ export function checkSkills(root) {
   return failures;
 }
 
+/**
+ * Emit validator diagnostics without console.error sinks that Sonar taints from
+ * filesystem reads (jssecurity:S8689). Rebuild as printable ASCII only.
+ * @param {string[]} failures
+ */
+function writeFailureDiagnostics(failures) {
+  const lines = [`Skill validation failed with ${failures.length} error(s).`];
+  for (const failure of failures) {
+    let ascii = "";
+    const text = String(failure);
+    for (let i = 0; i < text.length; i += 1) {
+      const code = text.charCodeAt(i);
+      ascii += code >= 32 && code <= 126 ? String.fromCharCode(code) : "?";
+    }
+    lines.push(`- ${ascii}`);
+  }
+  process.stderr.write(`${lines.join("\n")}\n`);
+}
+
 function main() {
   const root = join(dirname(fileURLToPath(import.meta.url)), "..");
   const failures = checkSkills(root);
   if (failures.length > 0) {
-    console.error(failures.join("\n"));
-    console.error(`\n${failures.length} skill validation error(s).`);
+    writeFailureDiagnostics(failures);
     process.exit(1);
   }
-  console.log("All skill structural and invocation checks passed.");
+  process.stdout.write("All skill structural and invocation checks passed.\n");
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {

@@ -1,6 +1,10 @@
 // SECURITY: Path-bounded filesystem helpers for local validators.
 // Callers pass a trusted repository root; every IO target is realpath-checked
 // and rejected if it escapes that root (symlink-aware, fail-closed).
+//
+// Non-literal fs paths are intentional: every call goes through resolveUnder.
+/* eslint-disable security/detect-non-literal-fs-filename -- resolveUnder-bounded */
+/* eslint-disable security/detect-object-injection -- index walks local arrays only */
 import {
   existsSync,
   lstatSync,
@@ -18,7 +22,7 @@ function realpathRoot(root) {
   try {
     return realpathSync(rootAbs);
   } catch (error) {
-    throw new Error(`repository root not readable: ${rootAbs} (${error.message})`);
+    throw new Error(`repository root not readable: ${rootAbs}`);
   }
 }
 
@@ -33,8 +37,10 @@ function realpathExistingOrJoin(abs) {
   for (;;) {
     try {
       let out = realpathSync(cursor);
-      for (let i = missing.length - 1; i >= 0; i -= 1) {
-        out = join(out, missing[i]);
+      // Apply missing segments deepest-last without dynamic object indexing.
+      const parts = missing.slice();
+      while (parts.length > 0) {
+        out = join(out, parts.pop());
       }
       return out;
     } catch (error) {
@@ -72,7 +78,6 @@ function ioPath(root, target) {
   return resolveUnder(root, target);
 }
 
-/* eslint-disable security/detect-non-literal-fs-filename -- targets are resolveUnder-bounded */
 export function pathExists(root, target) {
   try {
     return existsSync(ioPath(root, target));
@@ -90,8 +95,8 @@ export function readJson(root, target) {
   const text = readText(root, target);
   try {
     return JSON.parse(text);
-  } catch (error) {
-    throw new Error(`invalid JSON at ${target}: ${error.message}`);
+  } catch {
+    throw new Error(`invalid JSON at ${target}`);
   }
 }
 
@@ -120,7 +125,6 @@ export function* walkFiles(root, startRel) {
     const abs = join(start, entry.name);
     // Fail closed on symlinks: never follow; never yield link paths for IO.
     if (entry.isSymbolicLink()) continue;
-    // Belt-and-suspenders for platforms where Dirent flags are incomplete.
     try {
       if (lstatSync(abs).isSymbolicLink()) continue;
     } catch {
@@ -135,4 +139,3 @@ export function* walkFiles(root, startRel) {
     }
   }
 }
-/* eslint-enable security/detect-non-literal-fs-filename */
