@@ -66,7 +66,7 @@ jobs:
         uses: changesets/action@v2
         with:
           version-script: npm run version
-          publish-script: npx changeset tag
+          publish-script: npx changeset git-tag
           commit-message: "chore: version skills"
           pr-title: "chore: version skills"
         env:
