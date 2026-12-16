@@ -1,5 +1,77 @@
 # mattpocock-skills
 
+## 1.4.0
+
+### Minor Changes
+
+- [#1553](https://github.com/mattpocock/skills/pull/1553) [`72188b2`](https://github.com/mattpocock/skills/commit/72188b29f453b07d5759c56e303e1542cb1cea92) Thanks [@mattpocock](https://github.com/mattpocock)! - `grilling` no longer tells the agent to ask questions while its sub-agents are still exploring. Those early questions could change, or arrive in extra batches, while you were answering. Thanks to @itsramiel.
+
+### Patch Changes
+
+- [#1539](https://github.com/mattpocock/skills/pull/1539) [`1429e4d`](https://github.com/mattpocock/skills/commit/1429e4df7b36da88b03123bbe70dd62bb512bc18) Thanks [@mattpocock](https://github.com/mattpocock)! - `improve-codebase-architecture` now loads `domain-modeling` at the start of the grilling loop, so the agent knows when an ADR is worth offering. Thanks to @JayYa.
+
+- [#1480](https://github.com/mattpocock/skills/pull/1480) [`e8b5b03`](https://github.com/mattpocock/skills/commit/e8b5b03b815e17fd51f0f57119fecc01928f5c22) Thanks [@mattpocock](https://github.com/mattpocock)! - `ask-matt` now says three on-ramps merge onto the main flow, matching its On-ramps list.
+
+- [#1551](https://github.com/mattpocock/skills/pull/1551) [`64dedfb`](https://github.com/mattpocock/skills/commit/64dedfb8f9e7fa11ecdac4d0a3d11f26feabb390) Thanks [@mattpocock](https://github.com/mattpocock)! - `domain-modeling` and `setup-matt-pocock-skills` now link to Martin Fowler's explanation of a bounded context.
+
+- [#1605](https://github.com/mattpocock/skills/pull/1605) [`665a2d0`](https://github.com/mattpocock/skills/commit/665a2d04a818b88e57e5f535f958794134857c25) Thanks [@mattpocock](https://github.com/mattpocock)! - code-review: drop the "Under 400 words" cap from the Standards and Spec sub-agent briefs, which silently dropped findings on large diffs. Thanks @kashman001 ([#1594](https://github.com/mattpocock/skills/issues/1594)).
+
+- [#1532](https://github.com/mattpocock/skills/pull/1532) [`793bb19`](https://github.com/mattpocock/skills/commit/793bb190af8077b579b3d0e1b6dcfc5f41c21f6f) Thanks [@mattpocock](https://github.com/mattpocock)! - `code-review` now reviews uncommitted work too: staged changes, unstaged changes and new files. Thanks to @sorcerai.
+
+- [#1568](https://github.com/mattpocock/skills/pull/1568) [`b2fb441`](https://github.com/mattpocock/skills/commit/b2fb44151ea2afdfc7a15b5928eff495285e2dc4) Thanks [@mattpocock](https://github.com/mattpocock)! - setup-ts-deep-modules: the dependency-cruiser config now sees `import type`, so type-only deep imports no longer slip past the boundary rules, and type-only cycles aren't flagged. The verify step also explains a run that cruises 0 modules (an unsupported TypeScript version). Thanks to @trenddreamer.
+
+- [#1574](https://github.com/mattpocock/skills/pull/1574) [`1fffdf0`](https://github.com/mattpocock/skills/commit/1fffdf0c54d934d4cde43044cdf7477ec5284dfd) Thanks [@mattpocock](https://github.com/mattpocock)! - grilling: a session is done only once every fact is looked up, so an agent can no longer finish by parking unchecked facts in a "not verified" list. Thanks to @jwross24.
+
+- [#1554](https://github.com/mattpocock/skills/pull/1554) [`4536c43`](https://github.com/mattpocock/skills/commit/4536c43243015826ff5a107fa6379f3f2419ae6c) Thanks [@mattpocock](https://github.com/mattpocock)! - `handoff` documents now start with the date and time they were written, and tell the next agent to check branches, PRs and issues before acting on them. Thanks to @nbost130 and @OrenSegal.
+
+- [#1604](https://github.com/mattpocock/skills/pull/1604) [`257dd28`](https://github.com/mattpocock/skills/commit/257dd28df846e3efef340922a6053963467a3d1f) Thanks [@mattpocock](https://github.com/mattpocock)! - improve-codebase-architecture: refer to the `codebase-design` skill by name rather than as a `/codebase-design` slash command, which harnesses without one can't follow. Thanks @kashman001 ([#1595](https://github.com/mattpocock/skills/issues/1595)).
+
+- [#1548](https://github.com/mattpocock/skills/pull/1548) [`f56eded`](https://github.com/mattpocock/skills/commit/f56ededbf47d58775d2f18985744a6b0b7b06cb9) Thanks [@mattpocock](https://github.com/mattpocock)! - `implement` now fetches a ticket's spec along with the ticket, so it sees the test seams agreed in `to-spec`. Thanks to @fabiandistler.
+
+- [#1608](https://github.com/mattpocock/skills/pull/1608) [`830563b`](https://github.com/mattpocock/skills/commit/830563b137a12139f022e76a3cdea95617620e44) Thanks [@mattpocock](https://github.com/mattpocock)! - implement: ask code-review to review all commits made in this session, so it has a fixed point and doesn't stop to ask for one. Thanks @Tsury ([#1606](https://github.com/mattpocock/skills/issues/1606)).
+
+- [#1556](https://github.com/mattpocock/skills/pull/1556) [`f72828b`](https://github.com/mattpocock/skills/commit/f72828b1963140a33111a18bb3c4c64ebac305bc) Thanks [@mattpocock](https://github.com/mattpocock)! - implement-spec: the parent delegates all hands-on work, including debugging, to subagents, so its own context lasts the whole spec. Thanks to @jvdijk.
+
+- [#1546](https://github.com/mattpocock/skills/pull/1546) [`bc50b96`](https://github.com/mattpocock/skills/commit/bc50b96f580a93cca116eb00f8ccba17e9c97ab4) Thanks [@mattpocock](https://github.com/mattpocock)! - `implement-spec` now rewrites the PR body before marking the PR ready, instead of leaving the placeholder it opened with. Thanks to @JayYa.
+
+- [#1537](https://github.com/mattpocock/skills/pull/1537) [`58af1d7`](https://github.com/mattpocock/skills/commit/58af1d77d729302e277e034758973e42561a63f8) Thanks [@mattpocock](https://github.com/mattpocock)! - `implement-spec` now comments the code review's reports on the PR before marking it ready. Thanks to @palonsorodriguez.
+
+- [#1571](https://github.com/mattpocock/skills/pull/1571) [`9169c92`](https://github.com/mattpocock/skills/commit/9169c92c5e536f285f006f878095963b4afc675e) Thanks [@mattpocock](https://github.com/mattpocock)! - The plugin's marketplace entry now declares its version, kept in sync with `package.json` on every release, so marketplace clients that compare versions (such as Oh My Pi's auto-update) can see new releases. Thanks to @mrpops2ko.
+
+- [#1545](https://github.com/mattpocock/skills/pull/1545) [`328fd0e`](https://github.com/mattpocock/skills/commit/328fd0e646d0e2dc2dc3ed9cbee6d88bf99be9c7) Thanks [@mattpocock](https://github.com/mattpocock)! - `prototype`: the agent now has to read the file for its branch (`LOGIC.md` or `UI.md`) before building. It used to build from a one-line summary instead. Thanks to @MLazolatorre.
+
+- [#1589](https://github.com/mattpocock/skills/pull/1589) [`7dd7987`](https://github.com/mattpocock/skills/commit/7dd7987c1ed67ba8703b93955830fc755546ec21) Thanks [@mattpocock](https://github.com/mattpocock)! - README: show how to install one skill at a pinned commit. Thanks @docdownunder.
+
+- [#1602](https://github.com/mattpocock/skills/pull/1602) [`1320975`](https://github.com/mattpocock/skills/commit/1320975ca8826bf14b81e57e8368199f49b639f0) Thanks [@mattpocock](https://github.com/mattpocock)! - Remove the **`setup-pre-commit`** skill. It sat frozen in `misc/`, and its last step staged and committed every changed file, sweeping unrelated work-in-progress into the commit. Thanks @kashman001 for reporting it ([#1597](https://github.com/mattpocock/skills/issues/1597)). Nothing replaces it. Ask your agent to set up Husky and lint-staged directly, or keep your installed copy.
+
+- [#1612](https://github.com/mattpocock/skills/pull/1612) [`4cf254e`](https://github.com/mattpocock/skills/commit/4cf254eb8ad1036500595515332f8b3030c25cce) Thanks [@mattpocock](https://github.com/mattpocock)! - Rename the in-progress **`chief-of-staff`** skill to **`ea`**. It's reframed around what you get: an executive assistant you hand anything to, which remembers what it learns, so you never manage its context. Delegating to subagents is how it keeps that context clear. Its Delegate, Remember and After friction sections are unchanged. Invoke it as `/ea`.
+
+- [#1547](https://github.com/mattpocock/skills/pull/1547) [`b6bfc4e`](https://github.com/mattpocock/skills/commit/b6bfc4e8dc8520259ea3f8a396e37a36bc85deb6) Thanks [@mattpocock](https://github.com/mattpocock)! - `retro` now says the `writing-for-agents` style guide is for steering files, so its report to you stays in readable prose. Thanks to @Elemand3D.
+
+- [#1550](https://github.com/mattpocock/skills/pull/1550) [`3de4df8`](https://github.com/mattpocock/skills/commit/3de4df8e14780aa3dfac669b27d0cc432766d1ef) Thanks [@mattpocock](https://github.com/mattpocock)! - `setup-matt-pocock-skills` now offers a `GLOSSARY-MAP.md` when the repo has several bounded contexts. It used to look for JavaScript workspace files. Thanks to @max-lancaster.
+
+- [#1598](https://github.com/mattpocock/skills/pull/1598) [`dc4eb4d`](https://github.com/mattpocock/skills/commit/dc4eb4d7e5e8c7a6720fb10d7823984ad11b49bf) Thanks [@mattpocock](https://github.com/mattpocock)! - setup-matt-pocock-skills: only offer to rename a `CONTEXT.md` that is a glossary, and edit a symlinked `CLAUDE.md`/`AGENTS.md` through its target. Thanks @kashman001.
+
+- [#1566](https://github.com/mattpocock/skills/pull/1566) [`0cd50eb`](https://github.com/mattpocock/skills/commit/0cd50ebe0d89e84c0473c6f01a7874c44305149a) Thanks [@mattpocock](https://github.com/mattpocock)! - setup-matt-pocock-skills: dropped "and don't raise it" from the PR-request-surface flag line. Behaviour is unchanged, and the wording no longer trips Snyk's prompt-injection check on skills.sh.
+
+- [#1535](https://github.com/mattpocock/skills/pull/1535) [`1f8d61c`](https://github.com/mattpocock/skills/commit/1f8d61cb8488f474a657391d7d7bdb78a36642d7) Thanks [@mattpocock](https://github.com/mattpocock)! - `setup-matt-pocock-skills` no longer ends by listing which skills read the config files. The agent was guessing the list. Thanks to @mrclrchtr.
+
+- [#1530](https://github.com/mattpocock/skills/pull/1530) [`12634f6`](https://github.com/mattpocock/skills/commit/12634f63ac25e60a32869116a6e3c06032cf1e17) Thanks [@mattpocock](https://github.com/mattpocock)! - `setup-matt-pocock-skills` now tells agents in GitLab repos to write merge request descriptions with the `pr` skill. Thanks to @CVogel.
+
+- [#1616](https://github.com/mattpocock/skills/pull/1616) [`0cf239c`](https://github.com/mattpocock/skills/commit/0cf239c83ccd814b53e8d526dd7bef0e9a49aca3) Thanks [@mattpocock](https://github.com/mattpocock)! - `setup-matt-pocock-skills` no longer tells the agent to edit through a symlinked `CLAUDE.md` or `AGENTS.md`, which could change a file outside the repo. Thanks @deniskern for the report.
+
+- [#1580](https://github.com/mattpocock/skills/pull/1580) [`5bcbaba`](https://github.com/mattpocock/skills/commit/5bcbabacf49c8158152a05ce361e0b5b846dd888) Thanks [@mattpocock](https://github.com/mattpocock)! - `tdd` names a third anti-pattern, mock drift: a boundary mock that behaves in a way the real dependency never would. Thanks @FrankTub.
+
+- [#1603](https://github.com/mattpocock/skills/pull/1603) [`6227b3e`](https://github.com/mattpocock/skills/commit/6227b3e6ec195c38463dce2f11b1ad15a4c7d383) Thanks [@mattpocock](https://github.com/mattpocock)! - teach: only cite URLs opened this session, so lessons stop linking dead pages and invented anchors. Thanks @mxr576 ([#1599](https://github.com/mattpocock/skills/issues/1599)).
+
+- [#1565](https://github.com/mattpocock/skills/pull/1565) [`3e16bfa`](https://github.com/mattpocock/skills/commit/3e16bfae7f8810fc16e49adce5e7fe0773c79762) Thanks [@mattpocock](https://github.com/mattpocock)! - teach: removed the orphaned `GLOSSARY-FORMAT.md`, which nothing in the skill linked to. Thanks to @hiwigiwi.
+
+- [#1585](https://github.com/mattpocock/skills/pull/1585) [`8497ce4`](https://github.com/mattpocock/skills/commit/8497ce434abe59d36dc159ef47d46b4f84912c4f) Thanks [@mattpocock](https://github.com/mattpocock)! - `wayfinder` adds each resolved decision under the map's "Decisions so far" heading, rather than appending it to the end of the map, where it landed under "Out of scope". The tracker docs `setup-matt-pocock-skills` writes say the same. Thanks @lucasmsoares96.
+
+- [#1549](https://github.com/mattpocock/skills/pull/1549) [`e007eb3`](https://github.com/mattpocock/skills/commit/e007eb33b5fe650cfbadfac8568a49e453a6204a) Thanks [@mattpocock](https://github.com/mattpocock)! - `wayfinder`: prototype tickets now follow the `prototype` skill. The agent used to build from wayfinder's own summary instead. Thanks to @MLazolatorre and @VladimirMarko.
+
+- [#1540](https://github.com/mattpocock/skills/pull/1540) [`e4d08bb`](https://github.com/mattpocock/skills/commit/e4d08bbd9e963d9c2ffabefe892a6b2e7f3d1ed1) Thanks [@mattpocock](https://github.com/mattpocock)! - `wizard`: the script no longer exits before printing anything on macOS terminals that don't support dim text. Thanks to @the-kwisatz-haderach.
+
 ## 1.3.3
 
 ### Patch Changes
