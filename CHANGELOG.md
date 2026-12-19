@@ -1,5 +1,17 @@
 # mattpocock-skills
 
+## 1.4.1
+
+### Patch Changes
+
+- [#1629](https://github.com/mattpocock/skills/pull/1629) [`6634aff`](https://github.com/mattpocock/skills/commit/6634aff3416b6cd9cc6ac825ab68349096ff35eb) Thanks [@mattpocock](https://github.com/mattpocock)! - GitLab template: comment on merge requests with `glab mr note create`, since glab deprecates `--message` on bare `glab mr note`. Thanks @akunzai.
+
+- [#1621](https://github.com/mattpocock/skills/pull/1621) [`61703f8`](https://github.com/mattpocock/skills/commit/61703f8f71d668e40369940cc95e0d758d02e67b) Thanks [@mattpocock](https://github.com/mattpocock)! - `wayfinder`: when no frontier tickets remain, the agent asks the user how to turn **Not yet specified** into tickets, and the map isn't done until it's empty. Thanks @guywal for the report.
+
+- [#1620](https://github.com/mattpocock/skills/pull/1620) [`58a9c78`](https://github.com/mattpocock/skills/commit/58a9c78923dc201690c7e39e61d7bde3f393cb5c) Thanks [@mattpocock](https://github.com/mattpocock)! - `wayfinder`: a research ticket always blocks a grilling ticket where its findings are discussed, so a finding is never recorded as a decision the user didn't make. Thanks @adamslowe for the report.
+
+- [#1504](https://github.com/mattpocock/skills/pull/1504) [`349eb10`](https://github.com/mattpocock/skills/commit/349eb107553f051004ac8fb48323ba4e0e804193) Thanks [@mattpocock](https://github.com/mattpocock)! - `wizard` no longer writes an empty value over a saved `.env` value it can't decode, such as `"pa\$\$word"`, when Enter is pressed at its prompt: it warns and asks for the value again ([#1500](https://github.com/mattpocock/skills/issues/1500)). Thanks to @shuhuNB515.
+
 ## 1.4.0
 
 ### Minor Changes
