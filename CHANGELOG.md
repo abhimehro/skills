@@ -1,5 +1,15 @@
 # mattpocock-skills
 
+## 1.4.2
+
+### Patch Changes
+
+- [#1652](https://github.com/mattpocock/skills/pull/1652) [`7abba51`](https://github.com/mattpocock/skills/commit/7abba51febbd2ba636a1b9198192ab673f650af2) Thanks [@mattpocock](https://github.com/mattpocock)! - `improve-codebase-architecture`'s HTML report no longer sets Mermaid's `securityLevel: "loose"`, so it renders with Mermaid's default, strict. The report uses no HTML labels or click handlers. Thanks @kitswas.
+
+- [#1654](https://github.com/mattpocock/skills/pull/1654) [`a4351dd`](https://github.com/mattpocock/skills/commit/a4351dd7ce7ab86cc94a183efb05abaccbae2470) Thanks [@mattpocock](https://github.com/mattpocock)! - `implement` calls `tdd` before changing behaviour, instead of "where possible, at pre-agreed seams", which waited on an agreement nothing made. Thanks @AlejandroFuentePinero, @maximumaliens and @fabiandistler.
+
+- [#1642](https://github.com/mattpocock/skills/pull/1642) [`9ea1c1c`](https://github.com/mattpocock/skills/commit/9ea1c1c10c8cb59cb34d2f9f3c9f20199c144280) Thanks [@mattpocock](https://github.com/mattpocock)! - domain-modeling: **qualify** a generic noun with the concept that owns it (**Message Action**, not **Action**) when it would mean two things in one context.
+
 ## 1.4.1
 
 ### Patch Changes
